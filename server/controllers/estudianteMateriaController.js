@@ -1148,6 +1148,11 @@ exports.obtenerResultadoEjercicio = async (req, res) => {
       evaluacionInformeScores: inst?.evaluacionInformeScores ?? null,
       feedback:                inst?.feedback || "",
       analisisIA:              inst?.analisisIA              ?? null,
+      // Faltaba: la pantalla de evaluación las pedía y nunca llegaban,
+      // así que el bloque de herramientas salía vacío.
+      evaluacionHerramientas:  inst?.evaluacionHerramientas  ?? null,
+      feedbackAt:              inst?.feedbackAt              ?? null,
+      feedbackVistoAt:         inst?.feedbackVistoAt         ?? null,
       analisisGeneradoAt:      inst?.analisisGeneradoAt      ?? null,
       analisisFuente:          inst?.analisisFuente          ?? "unknown",
       analisisIAGeneradoAt:    inst?.analisisGeneradoAt      ?? null,
@@ -1303,6 +1308,11 @@ exports.obtenerResultadoPorInstanciaId = async (req, res) => {
       evaluacionInformeScores: inst?.evaluacionInformeScores ?? null,
       feedback:                inst?.feedback || "",
       analisisIA:              inst?.analisisIA              ?? null,
+      // Faltaba: la pantalla de evaluación las pedía y nunca llegaban,
+      // así que el bloque de herramientas salía vacío.
+      evaluacionHerramientas:  inst?.evaluacionHerramientas  ?? null,
+      feedbackAt:              inst?.feedbackAt              ?? null,
+      feedbackVistoAt:         inst?.feedbackVistoAt         ?? null,
       analisisGeneradoAt:      inst?.analisisGeneradoAt      ?? null,
       analisisFuente:          inst?.analisisFuente          ?? "unknown",
       analisisIAGeneradoAt:    inst?.analisisGeneradoAt      ?? null,
@@ -1405,5 +1415,114 @@ exports.obtenerCasoInformeClinoco = async (req, res) => {
   } catch (err) {
     console.error("❌ Error obteniendo caso informe clínico:", err);
     return res.status(500).json({ message: "Error al obtener el caso.", error: err.message });
+  }
+};
+
+/* =========================================================
+   RETROALIMENTACIÓN DEL PROFESOR PENDIENTE DE VER
+   GET /estudiante/feedback-pendiente
+
+   Alimenta el aviso del panel: cuántos ejercicios tienen
+   retroalimentación o nota que el estudiante todavía no ha abierto, y
+   cuáles son, con lo necesario para ir directo a su análisis.
+   ========================================================= */
+exports.listarFeedbackPendiente = async (req, res) => {
+  try {
+    const estudianteId = req.user?.id || req.user?._id;
+    if (!estudianteId) return res.status(401).json({ message: "No autenticado." });
+
+    /* Cuenta como retroalimentación tanto un texto del profesor como una
+       nota puesta a mano. Se descarta lo ya visto comparando fechas: si
+       el profesor lo corrige después, vuelve a aparecer. */
+    const instancias = await EjercicioInstancia.find({
+      estudiante: estudianteId,
+      $or: [
+        { feedback: { $nin: ["", null] } },
+        { calificacionFinal: { $ne: null } },
+      ],
+    })
+      .select("ejercicio moduloInstancia feedback calificacion calificacionFinal feedbackAt feedbackVistoAt updatedAt")
+      .sort({ feedbackAt: -1, updatedAt: -1 })
+      .lean();
+
+    const pendientes = instancias.filter((i) => {
+      const dejado = i.feedbackAt ? new Date(i.feedbackAt).getTime() : null;
+      const visto = i.feedbackVistoAt ? new Date(i.feedbackVistoAt).getTime() : null;
+      if (!visto) return true;
+      // Sin fecha de entrega (datos anteriores a este campo) se respeta
+      // lo ya visto: no tiene sentido reavivar avisos viejos.
+      if (!dejado) return false;
+      return dejado > visto;
+    });
+
+    if (!pendientes.length) return res.json({ total: 0, items: [] });
+
+    const ejIds = [...new Set(pendientes.map((i) => String(i.ejercicio)))];
+    const miIds = [...new Set(pendientes.map((i) => String(i.moduloInstancia)))];
+
+    const [ejercicios, modInsts] = await Promise.all([
+      Ejercicio.find({ _id: { $in: ejIds } }).select("_id titulo tipoEjercicio modulo").lean(),
+      ModuloInstancia.find({ _id: { $in: miIds } }).select("_id materia modulo").lean(),
+    ]);
+
+    const porEj = new Map(ejercicios.map((e) => [String(e._id), e]));
+    const porMi = new Map(modInsts.map((m) => [String(m._id), m]));
+
+    const materiaIds = [...new Set(modInsts.map((m) => String(m.materia)).filter(Boolean))];
+    const materias = await Materia.find({ _id: { $in: materiaIds } }).select("_id nombre titulo").lean();
+    const porMateria = new Map(materias.map((m) => [String(m._id), m]));
+
+    const items = pendientes.map((i) => {
+      const ej = porEj.get(String(i.ejercicio)) || null;
+      const mi = porMi.get(String(i.moduloInstancia)) || null;
+      const mat = mi ? porMateria.get(String(mi.materia)) : null;
+
+      return {
+        ejercicioInstanciaId: String(i._id),
+        ejercicioId: String(i.ejercicio),
+        titulo: ej?.titulo || "Ejercicio",
+        tipoEjercicio: ej?.tipoEjercicio || "",
+        moduloId: String(ej?.modulo || mi?.modulo || ""),
+        materiaId: String(mi?.materia || ""),
+        materia: mat?.nombre || mat?.titulo || "",
+        tieneFeedback: Boolean(String(i.feedback || "").trim()),
+        calificacion: i.calificacionFinal ?? i.calificacion ?? null,
+        fecha: i.feedbackAt || i.updatedAt || null,
+      };
+    });
+
+    return res.json({ total: items.length, items });
+  } catch (err) {
+    console.error("[listarFeedbackPendiente] error:", err);
+    return res.status(500).json({ message: "No se pudo cargar la retroalimentación." });
+  }
+};
+
+/* =========================================================
+   MARCAR LA RETROALIMENTACIÓN COMO VISTA
+   POST /estudiante/ejercicios/:ejercicioInstanciaId/feedback-visto
+   ========================================================= */
+exports.marcarFeedbackVisto = async (req, res) => {
+  try {
+    const estudianteId = req.user?.id || req.user?._id;
+    const { ejercicioInstanciaId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(ejercicioInstanciaId)) {
+      return res.status(400).json({ message: "Identificador inválido." });
+    }
+
+    // El filtro por estudiante evita marcar como vista la de otro.
+    const upd = await EjercicioInstancia.findOneAndUpdate(
+      { _id: ejercicioInstanciaId, estudiante: estudianteId },
+      { $set: { feedbackVistoAt: new Date() } },
+      { new: true }
+    ).select("_id feedbackVistoAt");
+
+    if (!upd) return res.status(404).json({ message: "Instancia no encontrada." });
+
+    return res.json({ ok: true, feedbackVistoAt: upd.feedbackVistoAt });
+  } catch (err) {
+    console.error("[marcarFeedbackVisto] error:", err);
+    return res.status(500).json({ message: "No se pudo registrar la lectura." });
   }
 };

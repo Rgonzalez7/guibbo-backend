@@ -27,6 +27,13 @@ router.post( "/ejercicios/:ejercicioId/borrador", estudianteMateriaController.gu
 
 router.get("/ejercicios/:ejercicioId/resultado", estudianteMateriaController.obtenerResultadoEjercicio);
 
+/* Retroalimentación del profesor pendiente de ver (aviso del panel) */
+router.get("/feedback-pendiente", estudianteMateriaController.listarFeedbackPendiente);
+router.post(
+  "/ejercicios/:ejercicioInstanciaId/feedback-visto",
+  estudianteMateriaController.marcarFeedbackVisto
+);
+
 router.get(
   "/materias/:materiaId/modulos/:moduloId/entrelazados",
   estudianteMateriaController.obtenerEntrelazadosModulo

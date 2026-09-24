@@ -49,6 +49,20 @@ const ejercicioInstanciaSchema = new mongoose.Schema(
       default: "",
     },
 
+    /* Cuándo vio el estudiante la retroalimentación del profesor.
+       Se compara con la fecha en que el profesor la dejó: si es anterior,
+       el aviso del panel vuelve a aparecer porque hay algo nuevo. */
+    feedbackVistoAt: {
+      type: Date,
+      default: null,
+    },
+
+    /* Cuándo se dejó la retroalimentación o la nota. */
+    feedbackAt: {
+      type: Date,
+      default: null,
+    },
+
     evaluacionInformeScores: {
       type: mongoose.Schema.Types.Mixed,
       default: null,

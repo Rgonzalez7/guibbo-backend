@@ -429,7 +429,9 @@ exports.guardarFeedbackEjercicioProfesor = async (req, res) => {
 
     const updated = await EjercicioInstancia.findByIdAndUpdate(
       oidEI,
-      { $set: { feedback: nextFb } },
+      // La fecha es lo que permite avisar al estudiante de que hay algo
+      // nuevo, y volver a avisarle si el profesor lo corrige después.
+      { $set: { feedback: nextFb, feedbackAt: new Date() } },
       { new: true }
     ).select("_id feedback updatedAt");
 
@@ -539,6 +541,8 @@ exports.guardarCalificacionFinalEjercicioProfesor = async (req, res) => {
         $set: {
           calificacionFinal: nextFinal,
           evaluacionInformeScores: nextScores,
+          // La nota también es retroalimentación para el estudiante.
+          feedbackAt: new Date(),
         },
       },
       { new: true }
