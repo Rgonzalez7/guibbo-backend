@@ -64,11 +64,14 @@ const login = async (req, res) => {
       return res.status(400).json({ message: "Correo y contraseña son obligatorios." });
     }
 
+    // Mismo mensaje si el correo no existe o la contraseña está mal: si no,
+    // el login dice qué correos tienen cuenta.
+    const NO_COINCIDE = "Correo o contraseña incorrectos.";
     const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "Usuario no encontrado." });
+    if (!user) return res.status(401).json({ message: NO_COINCIDE });
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Contraseña incorrecta." });
+    const isMatch = await bcrypt.compare(password, user.password || "");
+    if (!isMatch) return res.status(401).json({ message: NO_COINCIDE });
 
     const rolSeguro = user.rol || "estudiante";
 
