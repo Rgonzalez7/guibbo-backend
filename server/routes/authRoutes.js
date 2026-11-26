@@ -3,7 +3,6 @@ const express = require("express");
 const router = express.Router();
 
 const {
-  register,
   login,
   recuperar,
   primerCambio,
@@ -13,7 +12,9 @@ const {
 
 const verifyToken = require("../middlewares/verifyToken");
 
-router.post("/register", register);
+// Sin registro público: las cuentas las crean el súper usuario, el admin de
+// carrera y la importación. Antes aceptaba el `rol` del cuerpo y cualquiera
+// podía crearse una cuenta "super".
 router.post("/login", login);
 
 // recuperación por correo
