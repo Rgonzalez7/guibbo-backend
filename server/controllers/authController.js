@@ -60,6 +60,9 @@ const register = async (req, res) => {
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res.status(400).json({ message: "Correo y contraseña son obligatorios." });
+    }
 
     const user = await User.findOne({ email });
     if (!user) return res.status(404).json({ message: "Usuario no encontrado." });

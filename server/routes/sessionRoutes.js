@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const verifyToken = require('../middlewares/auth');
+const { pacienteDelUsuario, sesionDelUsuario } = require('../middlewares/duenoClinico');
 const Session = require('../models/session');
 const { buildPrompt, MODELOS } = require('../utils/analisisIA');
 const OpenAI = require('openai');
@@ -16,22 +17,7 @@ const {
     actualizarMinuta
   } = require('../controllers/sessionController');
 
- // routes/sessionRoutes.js
-router.get('/debug/todas', async (req, res) => {
-    try {
-      const sesiones = await require('../models/session').find();
-      // 🔍 Imprimir en consola todos los IDs
-      console.log('\n🧾 Lista de IDs de sesiones:');
-      sesiones.forEach(s => {
-        console.log(`➡️  ID: ${s._id.toString()} | Usuario: ${s.userId} | Tipo: ${s.tipo}`);
-      });
-  
-      res.json(sesiones);
-    } catch (error) {
-      console.error('❌ Error al obtener sesiones:', error.message);
-      res.status(500).json({ message: 'Error al obtener sesiones', error: error.message });
-    }
-  });
+// (Se quitó GET /debug/todas: devolvía todas las sesiones clínicas sin pedir sesión.)
 
 // Ruta para crear una nueva sesión
 router.post('/crear', verifyToken, crearSesion);
@@ -40,11 +26,11 @@ router.post('/crear', verifyToken, crearSesion);
 router.get('/historial', verifyToken, obtenerHistorialSesiones);
 router.get('/:id', verifyToken, obtenerSesionPorId);
 
-router.put('/:id/actualizar-ficha', actualizarFichaTecnica);
+router.put('/:id/actualizar-ficha', verifyToken, sesionDelUsuario('id'), actualizarFichaTecnica);
 
-router.put('/:id/actualizar-historial', verifyToken, actualizarHistorialClinico);
+router.put('/:id/actualizar-historial', verifyToken, sesionDelUsuario('id'), actualizarHistorialClinico);
 
-router.put('/:id/actualizar-minuta', verifyToken, actualizarMinuta);
+router.put('/:id/actualizar-minuta', verifyToken, sesionDelUsuario('id'), actualizarMinuta);
 
 // Helper de parseo robusto
 function safeParseJSON(text) {
@@ -58,7 +44,7 @@ function safeParseJSON(text) {
   }
 }
 
-router.post('/:id/analizarIA', verifyToken, async (req, res) => {
+router.post('/:id/analizarIA', verifyToken, sesionDelUsuario('id'), async (req, res) => {
   try {
     const { id } = req.params;
     const { modeloSeleccionado } = req.body;

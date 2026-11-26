@@ -130,7 +130,7 @@ function createDeepgramProxy() {
           try {
             const raw = String(parsed.token || "").replace(/^Bearer\s+/i, "").trim();
             const decoded = raw ? jwt.verify(raw, process.env.JWT_SECRET) : null;
-            usuario = decoded?.id || decoded?._id || decoded?.userId || null;
+            usuario = decoded?.purpose ? null : decoded?.id || decoded?._id || decoded?.userId || null;
           } catch {}
           if (!usuario) {
             safeSend(ws, { type: "error", message: "Token inválido o ausente (hello.token)" });

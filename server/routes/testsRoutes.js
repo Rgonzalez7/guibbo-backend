@@ -4,6 +4,7 @@ const router = express.Router();
 
 const testsController = require("../controllers/testsController");
 const verifyToken = require("../middlewares/verifyToken");
+const requireRole = require("../middlewares/requireRole");
 
 // ✅ DEBUG opcional (puedes dejarlo)
 router.use((req, _res, next) => {
@@ -13,7 +14,7 @@ router.use((req, _res, next) => {
 
 // ✅ IMPORTANTE: primero rutas fijas (catálogo)
 router.get("/catalog", testsController.catalogo);
-router.post("/reload", testsController.reload);
+router.post("/reload", verifyToken, requireRole("super"), testsController.reload);
 
 /* =========================================================
    ✅ SEGUIMIENTO EN VIVO (Universidades) — cuelga de /api/tests

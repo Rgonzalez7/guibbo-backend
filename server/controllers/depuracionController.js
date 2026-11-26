@@ -100,7 +100,11 @@ function esObjectId(v) {
 
 async function resolveInstancia({ instanciaId, ejercicioId, moduloInstanciaId, userId }) {
   if (esObjectId(instanciaId)) {
-    const inst = await EjercicioInstancia.findById(instanciaId);
+    const inst = await EjercicioInstancia.findOne({
+      _id: instanciaId,
+      // Solo la sesión del propio estudiante: antes bastaba el id para escribir en la de otro.
+      $or: [{ estudiante: userId }, { usuario: userId }],
+    });
     if (inst) return inst;
   }
   if (!userId || !esObjectId(ejercicioId)) return null;

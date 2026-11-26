@@ -9,6 +9,8 @@ const verifyToken = (req, res, next) => {
 
   try {
     const verified = jwt.verify(token, process.env.JWT_SECRET);
+    // El token del enlace de «olvidé mi contraseña» no sirve como sesión.
+    if (verified?.purpose) return res.status(401).json({ message: 'Token inválido.' });
     req.user = verified;
     next();
   } catch (err) {

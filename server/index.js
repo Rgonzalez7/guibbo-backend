@@ -59,6 +59,7 @@ app.options(/.*/, cors(corsOptions));
 // ✅ Body size (para transcripciones + payloads grandes)
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true, limit: "25mb" }));
+app.use(require("./middlewares/sinOperadores"));
 
 // ✅ IMPORTS DE RUTAS
 const authRoutes = require("./routes/authRoutes");
@@ -139,6 +140,11 @@ app.use((err, _req, res, next) => {
       message:
         "Payload demasiado grande (413). Reduce transcripción o aumenta limit.",
     });
+  }
+  // Subidas: tipo no permitido o archivo muy grande → 400 con su motivo.
+  if (err?.name === "MulterError" || /Solo se aceptan imágenes/.test(err?.message || "")) {
+    const msg = err?.code === "LIMIT_FILE_SIZE" ? "El archivo pesa más de lo permitido." : err.message;
+    return res.status(400).json({ ok: false, message: msg });
   }
   return next(err);
 });

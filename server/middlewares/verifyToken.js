@@ -26,6 +26,8 @@ module.exports = async function verifyToken(req, res, next) {
     // 1) Verificar el JWT
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const userId = decoded.id || decoded._id;
+    // El token del enlace de «olvidé mi contraseña» no sirve como sesión.
+    if (decoded?.purpose) return res.status(401).json({ message: 'Token inválido.' });
 
     if (!userId) {
       return res.status(401).json({ message: 'Token inválido.' });

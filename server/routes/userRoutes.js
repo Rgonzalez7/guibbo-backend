@@ -13,15 +13,25 @@ const {
 } = require("../controllers/userController");
 
 // ===== Multer config =====
+const EXT_IMAGEN = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, "public/uploads"),
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
+    // La extensión sale del tipo, nunca del nombre: un .html subido como
+    // «foto» se serviría como página desde /uploads.
+    const ext = EXT_IMAGEN[file.mimetype] || ".jpg";
     const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
     cb(null, uniqueName);
   },
 });
-const upload = multer({ storage });
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
+  fileFilter: (req, file, cb) => {
+    if (EXT_IMAGEN[file.mimetype]) return cb(null, true);
+    cb(new Error("Solo se aceptan imágenes JPG, PNG o WebP."));
+  },
+});
 
 // ===== Perfil =====
 router.get("/perfil", verifyToken, getPerfil);

@@ -37,6 +37,7 @@ function verifyWsToken(token) {
   if (!raw) return null;
   try {
     const decoded = jwt.verify(raw, process.env.JWT_SECRET);
+    if (decoded?.purpose) return null; // el token de recuperación no es una sesión
     return decoded?.id || decoded?._id || decoded?.userId || null;
   } catch {
     return null;

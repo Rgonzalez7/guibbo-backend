@@ -18,7 +18,7 @@ router.post('/crear', verifyToken, async (req, res) => {
     const test = await Test.findOne({ id: testId });
     if (!test) return res.status(404).json({ ok:false, message: 'Test no encontrado' });
 
-    const paciente = await Paciente.findById(pacienteId).select('_id nombreCompleto');
+    const paciente = await Paciente.findOne({ _id: pacienteId, usuarioId: req.user.id }).select('_id nombreCompleto');
     if (!paciente) return res.status(404).json({ ok:false, message: 'Paciente no encontrado' });
 
     // --- share token + expiración (ej. 48h) ---
@@ -58,13 +58,17 @@ router.post('/guardar', verifyToken, async (req, res) => {
     const test = await Test.findOne({ id: testId });
     if (!test) return res.status(404).json({ ok: false, message: 'Test no encontrado' });
 
-    const paciente = await Paciente.findById(pacienteId).select('nombreCompleto');
+    const paciente = await Paciente.findOne({ _id: pacienteId, usuarioId: req.user.id }).select('nombreCompleto');
     if (!paciente) return res.status(404).json({ ok: false, message: 'Paciente no encontrado' });
 
     let prueba;
     if (pruebaId) {
       prueba = await Prueba.findById(pruebaId);
       if (!prueba) return res.status(404).json({ ok: false, message: 'Prueba no encontrada' });
+      // Solo quien la creó (las viejas sin dueño quedan para quien las guarde primero).
+      if (prueba.usuarioId && String(prueba.usuarioId) !== String(req.user.id)) {
+        return res.status(404).json({ ok: false, message: 'Prueba no encontrada' });
+      }
 
       prueba.respuestas = respuestas || prueba.respuestas || {};
       prueba.estado = 'guardada';
@@ -96,7 +100,9 @@ router.get('/:pruebaId', verifyToken, async (req, res) => {
   try {
     const { pruebaId } = req.params;
     const prueba = await Prueba.findById(pruebaId).lean();
-    if (!prueba) return res.status(404).json({ ok:false, message: 'Prueba no encontrada' });
+    if (!prueba || String(prueba.usuarioId) !== String(req.user.id)) {
+      return res.status(404).json({ ok:false, message: 'Prueba no encontrada' });
+    }
 
     const test = await Test.findOne({ id: prueba.testId }).lean();
     res.json({ ok: true, prueba: { ...prueba, test } });
