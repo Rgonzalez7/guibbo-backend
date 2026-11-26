@@ -14,6 +14,19 @@ const {
 const { callLLMJson } = require("../utils/llmClient");
 
 function isObj(v) { return v && typeof v === "object" && !Array.isArray(v); }
+
+/* Lo que manda el navegador manda, pero un campo vacío no borra lo guardado:
+   tras recargar la página la sesión llegaba sin transcripción y el análisis
+   se rechazaba aunque la instancia sí la tenía. */
+function conLoGuardado(guardado, enviado) {
+  const base = isObj(guardado) ? { ...guardado } : {};
+  if (!isObj(enviado)) return base;
+  for (const [k, v] of Object.entries(enviado)) {
+    const vacio = v == null || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length);
+    if (!vacio || !(k in base)) base[k] = v;
+  }
+  return base;
+}
 function toBool(v, fallback = false) {
   if (typeof v === "boolean") return v;
   if (typeof v === "string") {
@@ -149,10 +162,10 @@ module.exports.analizarHerramientas = async (req, res) => {
       }
     }
 
-    let resolvedData = isObj(data)
+    let resolvedData = inst
+      ? conLoGuardado(extractHerramientasDataFromInstance(inst), data)
+      : isObj(data)
       ? data
-      : inst
-      ? extractHerramientasDataFromInstance(inst)
       : null;
 
     if (!isObj(resolvedData)) {
