@@ -1257,8 +1257,7 @@ function normalizeAIResult(raw, { praxisNivel, modeloIntervencion, herramientas,
 }
 
 function extractRPDataFromInstance(inst) {
-  const rp = inst?.respuestas?.rolePlaying || {};
-  return rp?.payload || rp?.sessionData || rp?.data || {};
+  return require("./transcripcionGuardada").datosDeSesion(inst);
 }
 
 function addLabelsToResult(result, { herramientas }) {

@@ -1618,8 +1618,7 @@ function addLabelsToPraxisResult(analisisIA, { praxisNivel, contextoSesion }) {
 }
 
 function extractRPDataFromInstance(inst) {
-  const rp = inst?.respuestas?.rolePlaying || {};
-  return rp?.payload || rp?.sessionData || rp?.data || {};
+  return require("./transcripcionGuardada").datosDeSesion(inst);
 }
 
 module.exports = {
